@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AERO-BOT Phone GPS</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0b1220;
+      color: #f1f5f9;
+      padding: 20px;
+      text-align: center;
+    }
+    .card {
+      width: 100%;
+      max-width: 360px;
+      background: #111b2e;
+      border: 1px solid #24324d;
+      border-radius: 18px;
+      padding: 24px 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    h2 { margin: 0 0 10px; font-size: 20px; }
+    p { margin: 0 0 18px; font-size: 14px; color: #94a3b8; line-height: 1.5; }
+    button {
+      width: 100%;
+      padding: 14px 16px;
+      border: 0;
+      border-radius: 12px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .back {
+      display: inline-block;
+      margin-top: 14px;
+      color: #93c5fd;
+      font-size: 13px;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>📍 AERO-BOT Location</h2>
+    <p id="msg">Requesting your phone's GPS location… If prompted, tap <strong>Allow</strong>.</p>
+    <button id="go">📍 Allow &amp; Share My Location</button>
+    <a id="backLink" class="back" href="http://aerobot.local/">← Cancel &amp; Return to Aero-Bot</a>
+  </div>
+  <script>
+    (function () {
+      var q = new URLSearchParams(window.location.search);
+      var rawRet = q.get('r') || 'http://aerobot.local/';
+      var which = q.get('w') || 'COLLECT';
+      var validRet = /^http:\/\/(aerobot\.local|192\.168\.4\.1|localhost(:\d+)?|127\.0\.0\.1(:\d+)?)(\/|$)/i.test(rawRet);
+      var ret = validRet ? rawRet : 'http://aerobot.local/';
+      var msgEl = document.getElementById('msg');
+      var backLink = document.getElementById('backLink');
+      backLink.href = ret;
+
+      function sendFixBack(lat, lng, acc) {
+        msgEl.textContent = 'Location locked! Returning to AERO-BOT...';
+        var sep = ret.indexOf('?') >= 0 ? '&' : '?';
+        window.location.replace(
+          ret + sep +
+          'gpsfix=' + lat.toFixed(6) + ',' + lng.toFixed(6) + ',' + Math.round(acc || 30) +
+          '&gpswhich=' + encodeURIComponent(which)
+        );
+      }
+
+      function locate(highAcc) {
+        if (!('geolocation' in navigator)) {
+          msgEl.textContent = 'This browser does not support Geolocation.';
+          return;
+        }
+        msgEl.textContent = highAcc ? 'Reading exact phone GPS...' : 'Refining location via Wi-Fi/Cellular...';
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            sendFixBack(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy || 30);
+          },
+          function (err) {
+            if (err && err.code === 1) {
+              msgEl.textContent = 'Location access was blocked. Enable Location for Safari in iPhone Settings, then tap the button below.';
+              return;
+            }
+            if (highAcc) {
+              locate(false);
+              return;
+            }
+            msgEl.textContent = 'Could not read phone GPS (' + ((err && err.message) || 'timeout') + '). Tap the button below to retry.';
+          },
+          { enableHighAccuracy: highAcc, timeout: highAcc ? 10000 : 12000, maximumAge: 30000 }
+        );
+      }
+
+      document.getElementById('go').onclick = function () { locate(true); };
+      locate(true);
+    })();
+  </script>
+</body>
+</html>
